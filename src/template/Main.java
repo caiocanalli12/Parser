@@ -9,12 +9,6 @@ import parser.Parser;
 import parser.ast.*;
 import parser.Token;
 
-/**
- * Visualizador gráfico da Árvore Sintática Abstrata (AST) utilizando a JSGE e o
- * parser de expressões aritméticas.
- *
- * @author Caio Canalli
- */
 public class Main extends EngineFrame {
 
     private GuiButton btnGerarAST;
@@ -22,7 +16,9 @@ public class Main extends EngineFrame {
     private Camera2D camera;
 
     private Expressao raizAST;
+    private double resultadoFinal;
     private Vector2 origem;
+
     private double offsetInicial = 250;
 
     public Main() {
@@ -46,7 +42,8 @@ public class Main extends EngineFrame {
         origem = new Vector2(500, 100);
         camera = new Camera2D();
 
-        btnGerarAST = new GuiButton(380, 30, 200, 40, "Gerar Árvore Sintática", this);
+        btnGerarAST = new GuiButton(380, 30, 200, 40,
+                "Gerar Árvore Sintática", this);
         tratarBotao(btnGerarAST);
 
         inputExpressao = new GuiInputDialog(
@@ -56,7 +53,6 @@ public class Main extends EngineFrame {
                 this
         );
         tratarInputBox(inputExpressao);
-
     }
 
     @Override
@@ -77,42 +73,49 @@ public class Main extends EngineFrame {
             String expr = inputExpressao.getValue().trim();
             if (!expr.isEmpty()) {
                 try {
+
                     Parser parser = Parser.parse(expr);
-                    java.lang.reflect.Field f = Parser.class.getDeclaredField("expressaoResultante");
-                    f.setAccessible(true);
-                    raizAST = (Expressao) f.get(parser);
+
+                    
+                    java.lang.reflect.Field fAst =
+                            Parser.class.getDeclaredField("expressaoResultante");
+                    fAst.setAccessible(true);
+                    raizAST = (Expressao) fAst.get(parser);
+
+                    
+                    java.lang.reflect.Field fRes =
+                            Parser.class.getDeclaredField("resultado");
+                    fRes.setAccessible(true);
+                    resultadoFinal = (double) fRes.get(parser);
+
                 } catch (Exception e) {
                     System.out.println("Erro ao processar expressão: " + e.getMessage());
                     raizAST = null;
+                    resultadoFinal = 0;
                 }
             }
             inputExpressao.hide();
         }
 
+        
         if (isKeyDown(KEY_KP_ADD) || isKeyDown(KEY_EQUAL)) {
             camera.zoom += 0.01;
         } else if (isKeyDown(KEY_KP_SUBTRACT) || isKeyDown(KEY_MINUS)) {
             camera.zoom -= 0.01;
-            if (camera.zoom < 0.1) {
-                camera.zoom = 0.1;
-            }
+            if (camera.zoom < 0.1) camera.zoom = 0.1;
         }
 
+        
         if (isKeyDown(KEY_R)) {
             camera.zoom = 1;
             camera.offset = new Vector2(0, 0);
         }
 
-        if (isKeyDown(KEY_UP)) {
-            camera.offset.y += 10;
-        } else if (isKeyDown(KEY_DOWN)) {
-            camera.offset.y -= 10;
-        } else if (isKeyDown(KEY_LEFT)) {
-            camera.offset.x += 10;
-        } else if (isKeyDown(KEY_RIGHT)) {
-            camera.offset.x -= 10;
-        }
-
+        
+        if (isKeyDown(KEY_UP)) camera.offset.y += 10;
+        if (isKeyDown(KEY_DOWN)) camera.offset.y -= 10;
+        if (isKeyDown(KEY_LEFT)) camera.offset.x += 10;
+        if (isKeyDown(KEY_RIGHT)) camera.offset.x -= 10;
     }
 
     @Override
@@ -131,15 +134,18 @@ public class Main extends EngineFrame {
         btnGerarAST.draw();
         inputExpressao.draw();
 
+        
+        drawText("Resultado: " + resultadoFinal, 650, 25, BLACK);
+        
+        drawText("Caio Canalli e Thales Kirchner\nOrientação e Engine: Prof. Dr. David Buzatto", 10, 575, 10, BLACK);
     }
 
     private void desenharAST(Expressao e, double x, double y, double offset) {
 
-        if (e == null) {
-            return;
-        }
+        if (e == null) return;
 
         double raio = 25;
+
         fillCircle(new Vector2(x, y), raio, WHITE);
         drawCircle(new Vector2(x, y), raio, BLACK);
 
@@ -147,10 +153,12 @@ public class Main extends EngineFrame {
         drawText(texto, x - texto.length() * 3, y - 5, BLACK);
 
         if (e instanceof ExpressaoBinaria bin) {
+
             Expressao esq = bin.getOperandoE();
             Expressao dir = bin.getOperandoD();
 
             if (esq != null) {
+
                 double filhoX = x - offset;
                 double filhoY = y + 100;
 
@@ -164,10 +172,12 @@ public class Main extends EngineFrame {
                 double fimY = filhoY - (dy / dist) * raio;
 
                 drawLine(inicioX, inicioY, fimX, fimY, BLACK);
+
                 desenharAST(esq, filhoX, filhoY, offset / 2);
             }
 
             if (dir != null) {
+
                 double filhoX = x + offset;
                 double filhoY = y + 100;
 
@@ -181,20 +191,16 @@ public class Main extends EngineFrame {
                 double fimY = filhoY - (dy / dist) * raio;
 
                 drawLine(inicioX, inicioY, fimX, fimY, BLACK);
+
                 desenharAST(dir, filhoX, filhoY, offset / 2);
             }
         }
     }
 
     private String obterRotulo(Expressao e) {
-        if (e instanceof Numero n) {
-            return n.getToken().valor();
-        } else if (e instanceof ExpressaoBinaria b) {
-            Token t = b.getOperador();
-            return t.valor();
-        } else {
-            return "?";
-        }
+        if (e instanceof Numero n) return n.getToken().valor();
+        if (e instanceof ExpressaoBinaria b) return b.getOperador().valor();
+        return "?";
     }
 
     private void tratarBotao(GuiButton btn) {
@@ -213,5 +219,4 @@ public class Main extends EngineFrame {
     public static void main(String[] args) {
         new Main();
     }
-
 }
